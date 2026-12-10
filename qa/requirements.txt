@@ -6,4 +6,3 @@ openpyxl>=3.1,<4
 matplotlib>=3.9,<4
 bandit>=1.8,<2
 pip-audit>=2.8,<3
-semgrep>=1.100,<2

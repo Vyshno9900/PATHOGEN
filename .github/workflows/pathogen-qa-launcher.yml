@@ -144,23 +144,32 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-python@v7
-        with: { python-version: "3.13", cache: pip, cache-dependency-path: qa/requirements.txt }
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            qa/requirements.txt
+            qa/security/semgrep-requirements.txt
       - uses: actions/setup-go@v7
         with: { go-version: "1.26.x", cache: false }
       - run: npm ci --no-audit
       - run: python -m pip install -r qa/requirements.txt
+      - name: Install Semgrep in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep-venv"
+          "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install -r qa/security/semgrep-requirements.txt
       - name: Create scanner output directory
         run: mkdir -p qa-results/security
       - name: Semgrep source scan
         continue-on-error: true
-        run: semgrep scan --config auto --json --output qa-results/security/semgrep.json .
+        run: "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan --config auto --json --output qa-results/security/semgrep.json .
       - name: Bandit Python security scan
         continue-on-error: true
         run: bandit -r qa python_backend -f json -o qa-results/security/bandit.json --exit-zero
       - name: npm audit for all workspaces
         continue-on-error: true
         run: npm audit --json > qa-results/security/npm-audit.json
-      - name: pip-audit for QA and analysis tooling
+      - name: pip-audit for QA dependencies
         continue-on-error: true
         run: pip-audit -r qa/requirements.txt --format=json --output=qa-results/security/pip-audit.json
       - name: OSV-Scanner source and lockfile scan
