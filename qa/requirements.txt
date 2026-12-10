@@ -7,5 +7,3 @@ matplotlib>=3.9,<4
 bandit>=1.8,<2
 pip-audit>=2.8,<3
 semgrep>=1.100,<2
-mcp>=1.30,<2
-wcmatch>=11.2,<12
