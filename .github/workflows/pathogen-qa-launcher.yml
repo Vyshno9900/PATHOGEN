@@ -1,0 +1,36 @@
+name: Pathogen QA launcher
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to run all independent QA workflows against
+        required: false
+        default: main
+        type: string
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch-independent-suites:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch each suite independently
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const ref = context.payload.inputs?.ref || context.ref.replace(/^refs\/heads\//, '');
+            const workflows = [
+              'selenium-tests.yml',
+              'appium-tests.yml',
+              'devsecops.yml',
+              'performance-tests.yml',
+            ];
+            const results = await Promise.all(workflows.map(async (workflow_id) => {
+              await github.rest.actions.createWorkflowDispatch({ owner: context.repo.owner, repo: context.repo.repo, workflow_id, ref });
+              core.info(`Dispatched ${workflow_id} for ${ref}`);
+              return workflow_id;
+            }));
+            core.summary.addHeading('Independent QA workflows dispatched');
+            for (const workflow of results) core.summary.addList(['Selenium', 'Appium', 'DevSecOps', 'Performance'].filter((_, i) => workflows[i] === workflow));
+            core.summary.addRaw(`\nRef: \`${ref}\`\n\nEach workflow has a separate run, rerun control, report workbook and artifact.`);
+            await core.summary.write();

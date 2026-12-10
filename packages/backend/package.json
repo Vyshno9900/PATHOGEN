@@ -1,0 +1,17 @@
+{
+  "name": "@pathogen/backend",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./web": "./src/web.js",
+    "./native": "./src/native.js",
+    "./repositories": "./src/repositories.js",
+    "./workflows": "./src/workflows.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@react-native-async-storage/async-storage": "^3.1.1"
+  }
+}

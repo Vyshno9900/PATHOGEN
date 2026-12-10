@@ -1,0 +1,8 @@
+fastapi>=0.115,<1
+httpx>=0.28,<1
+uvicorn[standard]>=0.34,<1
+pydantic>=2.10,<3
+biopython>=1.84,<2
+realtime>=2.34,<3
+
+python-dotenv>=1,<2

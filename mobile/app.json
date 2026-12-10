@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Pathogen Atlas",
+    "slug": "pathogen-atlas",
+    "scheme": "pathogenatlas",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": ["expo-router", "expo-document-picker"],
+    "experiments": { "typedRoutes": false },
+    "android": { "package": "org.pathogenatlas.mobile", "edgeToEdgeEnabled": true, "predictiveBackGestureEnabled": true },
+    "ios": { "bundleIdentifier": "org.pathogenatlas.mobile" },
+    "extra": { "router": {} }
+  }
+}

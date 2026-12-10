@@ -1,0 +1,9 @@
+selenium>=4.30,<5
+Appium-Python-Client>=5,<6
+pytest>=8.3,<10
+pytest-json-report>=1.5,<2
+openpyxl>=3.1,<4
+matplotlib>=3.9,<4
+bandit>=1.8,<2
+pip-audit>=2.8,<3
+semgrep>=1.100,<2
