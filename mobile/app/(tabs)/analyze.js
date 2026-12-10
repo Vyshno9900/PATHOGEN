@@ -47,6 +47,40 @@ export default function AnalyzeScreen() {
   const [error, setError] = useState('');
   const [records, setRecords] = useState([]);
 
+  async function finishOnlineChecks(entry, localRecords, cachedReferences, backend, pythonUrl) {
+    const references = cachedReferences || (pythonUrl ? await loadArchiveLibrary(pythonUrl).catch(() => null) : null);
+    let pythonResults = null;
+    let workflowWarning = '';
+    if (pythonUrl && backend.client) {
+      try {
+        const { data: { session } } = await backend.client.auth.getSession();
+        if (session?.access_token) pythonResults = await runPythonAnalysis(pythonUrl, session.access_token, localRecords, references);
+      } catch (e) { workflowWarning = ` Python workflow unavailable (${e.message}); local QC fallback used.`; }
+    }
+    const enrichedRecords = localRecords.map((record, index) => {
+      const workflow = pythonResults?.[index];
+      return { ...record, ...(workflow ? { sequence: { ...record.sequence, ...workflow.sequence }, inputHash: workflow.inputHash, processedSequenceHash: workflow.processedSequenceHash, preprocessing: workflow.preprocessing, softwareVersion: workflow.softwareVersion } : {}), classification: workflow?.classification || classifyAgainstReferences(record.sequence.normalized, references?.records || []), modelInference: workflow?.modelInference || null, referenceDataset: references?.dataset || null };
+    });
+    for (const record of enrichedRecords) {
+      record.classification.online = pythonUrl
+        ? await lookupOrganism(pythonUrl, record.sequence.normalized)
+        : { summary: 'Organism lookup is not configured. Set the Python workflow URL to enable it.' };
+    }
+    entry.records = enrichedRecords;
+    const history = await getHistory();
+    await saveHistory(history.map(item => item.id === entry.id ? entry : item));
+    setRecords(current => current.map(record => enrichedRecords.find(updated => updated.analysisId === record.analysisId) || record));
+    let cloudMessage = '';
+    if (backend.client) {
+      try {
+        const { data: { user }, error: authError } = await backend.client.auth.getUser();
+        if (authError) throw authError;
+        if (user) { for (const record of enrichedRecords) await saveAnalysisRecord(backend.client, record); cloudMessage = ' Full analysis and sequence synced across signed-in devices.'; }
+      } catch (e) { cloudMessage = ` Sync will retry when connectivity returns (${e.message}); saved on this device.`; }
+    }
+    setMessage(`${enrichedRecords.length} record${enrichedRecords.length === 1 ? '' : 's'} processed locally.${workflowWarning}${cloudMessage || ' Saved on this device.'}`);
+  }
+
   async function importFile() {
     setError('');
     try {
@@ -70,37 +104,22 @@ export default function AnalyzeScreen() {
       if (!result.valid) { setError(result.errors.join(' ')); setRecords([]); setLoading(false); return; }
       const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, createdAt: new Date().toISOString(), records: result.records };
       const history = await getHistory();
-      const references = await getReferenceCatalog() || await loadArchiveLibrary(process.env.EXPO_PUBLIC_PYTHON_API_URL || 'http://10.0.2.2:8000').catch(() => null);
+      const references = await getReferenceCatalog();
       const pythonUrl = process.env.EXPO_PUBLIC_PYTHON_API_URL;
       const backend = getNativeSupabase();
-      let pythonResults = null;
-      let workflowWarning = '';
-      if (pythonUrl && backend.client) {
-        try {
-          const { data: { session } } = await backend.client.auth.getSession();
-          if (session?.access_token) pythonResults = await runPythonAnalysis(pythonUrl, session.access_token, result.records, references);
-        } catch (e) { workflowWarning = ` Python workflow unavailable (${e.message}); local QC fallback used.`; }
-      }
-      const enrichedRecords = result.records.map((record, index) => {
-        const workflow = pythonResults?.[index];
-        return { ...record, ...(workflow ? { sequence: { ...record.sequence, ...workflow.sequence }, inputHash: workflow.inputHash, processedSequenceHash: workflow.processedSequenceHash, preprocessing: workflow.preprocessing, softwareVersion: workflow.softwareVersion } : {}), classification: workflow?.classification || classifyAgainstReferences(record.sequence.normalized, references?.records || []), modelInference: workflow?.modelInference || null, referenceDataset: references?.dataset || null };
-      });
-      setMessage('Checking organism matches�');
-      for (const record of enrichedRecords) {
-        record.classification.online = await lookupOrganism(pythonUrl || 'http://10.0.2.2:8000', record.sequence.normalized);
-      }
-      entry.records = enrichedRecords;
+      const localRecords = result.records.map(record => ({
+        ...record,
+        classification: classifyAgainstReferences(record.sequence.normalized, references?.records || []),
+        modelInference: null,
+        referenceDataset: references?.dataset || null,
+      }));
+      entry.records = localRecords;
       await saveHistory([entry, ...history]);
-      setRecords(enrichedRecords);
-      let cloudMessage = '';
-      if (backend.client) {
-        try {
-          const { data: { user }, error: authError } = await backend.client.auth.getUser();
-          if (authError) throw authError;
-          if (user) { for (const record of enrichedRecords) await saveAnalysisRecord(backend.client, record); cloudMessage = ' Full analysis and sequence synced across signed-in devices.'; }
-        } catch (e) { cloudMessage = ` Sync will retry when connectivity returns (${e.message}); saved on this device.`; }
-      }
-      setMessage(`${result.records.length} record${result.records.length === 1 ? '' : 's'} processed locally.${workflowWarning}${cloudMessage || ' Saved on this device.'}`);
+      setRecords(localRecords);
+      setMessage('Local QC complete. Online checks continue in the background.');
+      void finishOnlineChecks(entry, localRecords, references, backend, pythonUrl).catch(e => {
+        setError(`Online analysis update failed: ${e.message || 'Unknown error.'}`);
+      });
     } catch (e) { setError(e.message || 'Sequence processing failed.'); }
     finally { setLoading(false); }
   }

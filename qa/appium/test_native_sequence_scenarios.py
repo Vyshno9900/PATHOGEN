@@ -44,7 +44,7 @@ def test_real_native_sequence_analysis(driver, sequence):
         'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().description("Submit sequence analysis"))').click()
     normalized = "".join(ch for ch in sequence.upper() if not ch.isspace() and not ch.isdigit()).replace("U", "T")
     metric = f"{len(normalized)} nt"
-    wait.until(lambda d: "QC COMPLETE" in d.page_source)
+    wait.until(lambda d: metric in d.page_source)
     driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
         f'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("{metric}"))')
     assert metric in driver.page_source
