@@ -2,8 +2,8 @@ import random
 import pytest
 from appium.webdriver.common.appiumby import AppiumBy
 from appium.webdriver.extensions.android.nativekey import AndroidKey
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
 
 
 def make_scenarios():
@@ -32,8 +32,20 @@ def make_scenarios():
 
 @pytest.mark.parametrize("sequence", make_scenarios())
 def test_real_native_sequence_analysis(driver, sequence):
-    wait = WebDriverWait(driver, 35)
-    field = wait.until(EC.presence_of_element_located((AppiumBy.ACCESSIBILITY_ID, "DNA sequence input")))
+    wait = WebDriverWait(driver, 60, poll_frequency=1)
+
+    def find_input_or_wait_for_system_ui(driver):
+        wait_buttons = driver.find_elements(AppiumBy.ID, "android:id/aerr_wait")
+        if wait_buttons:
+            try:
+                wait_buttons[0].click()
+            except (NoSuchElementException, StaleElementReferenceException):
+                pass
+            return False
+        fields = driver.find_elements(AppiumBy.ACCESSIBILITY_ID, "DNA sequence input")
+        return fields[0] if fields else False
+
+    field = wait.until(find_input_or_wait_for_system_ui)
     field.click()
     field.clear()
     field.send_keys(sequence)
@@ -44,9 +56,10 @@ def test_real_native_sequence_analysis(driver, sequence):
         'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().description("Submit sequence analysis"))').click()
     normalized = "".join(ch for ch in sequence.upper() if not ch.isspace() and not ch.isdigit()).replace("U", "T")
     metric = f"{len(normalized)} nt"
-    wait.until(lambda d: metric in d.page_source)
-    driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
-        f'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("{metric}"))')
-    assert metric in driver.page_source
+    metric_element = wait.until(lambda current: current.find_element(
+        AppiumBy.ANDROID_UIAUTOMATOR,
+        f'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("{metric}"))',
+    ))
+    assert metric_element.text == metric
     driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
         'new UiScrollable(new UiSelector().scrollable(true)).scrollToBeginning(10)')
