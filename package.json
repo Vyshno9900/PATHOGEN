@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "web", "mobile"],
+  "workspaces": [
+    "packages/*",
+    "web",
+    "mobile"
+  ],
   "scripts": {
     "dev": "python start_local.py web",
     "mobile": "python start_local.py mobile",
@@ -12,5 +16,10 @@
     "build:web": "npm run build --workspace @pathogen/web",
     "lint": "npm run lint --workspaces --if-present",
     "test:core": "npm run test --workspace @pathogen/core"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.12"
+    }
   }
 }

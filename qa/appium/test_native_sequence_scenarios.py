@@ -1,6 +1,7 @@
 import random
 import pytest
 from appium.webdriver.common.appiumby import AppiumBy
+from appium.webdriver.extensions.android.nativekey import AndroidKey
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
@@ -37,7 +38,8 @@ def test_real_native_sequence_analysis(driver, sequence):
     field.clear()
     field.send_keys(sequence)
     if driver.is_keyboard_shown():
-        driver.hide_keyboard()
+        driver.press_keycode(AndroidKey.BACK)
+        wait.until_not(lambda current: current.is_keyboard_shown())
     driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
         'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().description("Submit sequence analysis"))').click()
     normalized = "".join(ch for ch in sequence.upper() if not ch.isspace() and not ch.isdigit()).replace("U", "T")

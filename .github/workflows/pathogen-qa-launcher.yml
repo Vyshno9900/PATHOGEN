@@ -18,14 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: qa/requirements.txt }
       - run: npm ci --no-audit
       - run: python -m pip install selenium pytest pytest-json-report openpyxl matplotlib
-      - uses: browser-actions/setup-chrome@v1
+      - uses: browser-actions/setup-chrome@v2
       - name: Build production web client
         env:
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -49,14 +49,14 @@ jobs:
         run: |
           python qa/reporting/build_report.py --suite selenium --junit qa-results/selenium/junit.xml --implemented-scenarios 304 --output qa-results/selenium/selenium-test-report.xlsx --graph-dir qa-results/selenium/graphs --summary qa-results/selenium/summary.md
           cat qa-results/selenium/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: selenium-test-graphs
           path: qa-results/selenium/graphs/
           if-no-files-found: warn
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: selenium-test-report
@@ -71,15 +71,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: qa/requirements.txt }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: "17" }
       - run: python -m pip install openpyxl matplotlib pytest pytest-json-report Appium-Python-Client
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with: { packages: "platform-tools" }
       - run: npm ci --no-audit
       - name: Verify Expo SDK compatibility
@@ -120,14 +120,14 @@ jobs:
         run: |
           python qa/reporting/build_report.py --suite appium --junit qa-results/appium/junit.xml --implemented-scenarios 300 --output qa-results/appium/appium-test-report.xlsx --graph-dir qa-results/appium/graphs --summary qa-results/appium/summary.md
           cat qa-results/appium/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: appium-test-graphs
           path: qa-results/appium/graphs/
           if-no-files-found: warn
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: appium-test-report
@@ -139,14 +139,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: qa/requirements.txt }
-      - uses: actions/setup-go@v5
-        with: { go-version: "1.26.x" }
+      - uses: actions/setup-go@v7
+        with: { go-version: "1.26.x", cache: false }
       - run: npm ci --no-audit
       - run: python -m pip install -r qa/requirements.txt
       - name: Create scanner output directory
@@ -201,14 +201,14 @@ jobs:
         run: |
           python qa/reporting/build_report.py --suite devsecops --security-json qa-results/security/findings.json --output qa-results/security/devsecops-security-report.xlsx --graph-dir qa-results/security/graphs --summary qa-results/security/summary.md
           cat qa-results/security/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: devsecops-security-graphs
           path: qa-results/security/graphs/
           if-no-files-found: warn
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: devsecops-security-report
@@ -220,10 +220,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - run: npm ci --no-audit
       - run: python -m pip install openpyxl matplotlib
@@ -249,14 +249,14 @@ jobs:
         run: |
           python qa/reporting/build_report.py --suite performance --k6-json qa-results/performance/k6.json --output qa-results/performance/performance-load-test-report.xlsx --graph-dir qa-results/performance/graphs --summary qa-results/performance/summary.md
           cat qa-results/performance/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: performance-load-test-graphs
           path: qa-results/performance/graphs/
           if-no-files-found: warn
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: performance-load-test-report
