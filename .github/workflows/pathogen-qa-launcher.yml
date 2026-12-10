@@ -114,7 +114,7 @@ jobs:
           script: |
             adb install mobile/android/app/build/outputs/apk/release/app-release.apk
             mkdir -p qa-results/appium
-            python -m pytest qa/appium -q --junitxml=qa-results/appium/junit.xml --json-report --json-report-file=qa-results/appium/pytest.json
+            python -m pytest qa/appium --maxfail=1 -q --junitxml=qa-results/appium/junit.xml --json-report --json-report-file=qa-results/appium/pytest.json
       - name: Build Appium workbook, graphs and summary
         if: always()
         run: |

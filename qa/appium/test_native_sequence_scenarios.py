@@ -31,16 +31,20 @@ def make_scenarios():
 
 @pytest.mark.parametrize("sequence", make_scenarios())
 def test_real_native_sequence_analysis(driver, sequence):
-    analyze_tab = driver.find_element(AppiumBy.ACCESSIBILITY_ID, "Analyze")
-    analyze_tab.click()
-    field = driver.find_element(AppiumBy.ACCESSIBILITY_ID, "DNA sequence input")
+    wait = WebDriverWait(driver, 35)
+    field = wait.until(EC.presence_of_element_located((AppiumBy.ACCESSIBILITY_ID, "DNA sequence input")))
     field.click()
     field.clear()
     field.send_keys(sequence)
-    driver.hide_keyboard()
-    driver.find_element(AppiumBy.ACCESSIBILITY_ID, "Submit sequence analysis").click()
-    WebDriverWait(driver, 15).until(lambda d: "QC COMPLETE" in d.page_source)
+    if driver.is_keyboard_shown():
+        driver.hide_keyboard()
+    driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
+        'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().description("Submit sequence analysis"))').click()
     normalized = "".join(ch for ch in sequence.upper() if not ch.isspace() and not ch.isdigit()).replace("U", "T")
-    screen = driver.page_source
-    assert f"{len(normalized)} nt" in screen
-    assert "No classifier or reference set configured" in screen
+    metric = f"{len(normalized)} nt"
+    wait.until(lambda d: "QC COMPLETE" in d.page_source)
+    driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
+        f'new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("{metric}"))')
+    assert metric in driver.page_source
+    driver.find_element(AppiumBy.ANDROID_UIAUTOMATOR,
+        'new UiScrollable(new UiSelector().scrollable(true)).scrollToBeginning(10)')

@@ -1,4 +1,6 @@
 import os
+import subprocess
+from pathlib import Path
 import pytest
 from appium import webdriver
 from appium.options.android import UiAutomator2Options
@@ -15,5 +17,18 @@ def driver():
     options.no_reset = True
     options.new_command_timeout = 120
     browser = webdriver.Remote(os.getenv("APPIUM_URL", "http://127.0.0.1:4723"), options=options)
-    yield browser
-    browser.quit()
+    try:
+        subprocess.run(["adb", "shell", "am", "start", "-W",
+                        "-a", "android.intent.action.VIEW", "-d", "pathogenatlas://analyze",
+                        "org.pathogenatlas.mobile"], check=True, timeout=30)
+        yield browser
+    finally:
+        output = Path("qa-results/appium")
+        output.mkdir(parents=True, exist_ok=True)
+        try:
+            (output / "screen.xml").write_text(browser.page_source, encoding="utf-8")
+            browser.save_screenshot(str(output / "screen.png"))
+            with (output / "android.log").open("w", encoding="utf-8") as log:
+                subprocess.run(["adb", "logcat", "-d", "-s", "ReactNativeJS", "AndroidRuntime"], stdout=log, timeout=30)
+        finally:
+            browser.quit()
