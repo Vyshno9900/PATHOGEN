@@ -84,7 +84,7 @@ add_tool("npm audit", "qa-results/security/npm-audit.json", npm)
 add_tool("pip-audit", "qa-results/security/pip-audit.json", pip_audit)
 add_tool("OSV-Scanner", "qa-results/security/osv.json", osv)
 add_tool("Gitleaks", "qa-results/security/gitleaks.json", gitleaks)
-add_tool("OWASP ZAP", "qa-results/security/zap.json", zap)
+add_tool("OWASP ZAP", "qa-results/security/zap-output/zap.json", zap)
 rls_file = out / "rls-static.json"
 if rls_file.exists():
     rls = json.loads(rls_file.read_text(encoding="utf-8"))

@@ -47,7 +47,7 @@ jobs:
       - name: Build Selenium workbook, graphs and summary
         if: always()
         run: |
-          python qa/reporting/build_report.py --suite selenium --junit qa-results/selenium/junit.xml --implemented-scenarios 300 --output qa-results/selenium/selenium-test-report.xlsx --graph-dir qa-results/selenium/graphs --summary qa-results/selenium/summary.md
+          python qa/reporting/build_report.py --suite selenium --junit qa-results/selenium/junit.xml --implemented-scenarios 304 --output qa-results/selenium/selenium-test-report.xlsx --graph-dir qa-results/selenium/graphs --summary qa-results/selenium/summary.md
           cat qa-results/selenium/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -171,7 +171,7 @@ jobs:
       - name: Gitleaks secret scan
         continue-on-error: true
         run: |
-          go install github.com/gitleaks/gitleaks/v8@latest
+          go install github.com/zricethezav/gitleaks/v8@latest
           "$HOME/go/bin/gitleaks" git . --redact --report-format json --report-path qa-results/security/gitleaks.json --exit-code 0
       - name: Static RLS policy review
         continue-on-error: true
@@ -189,7 +189,10 @@ jobs:
           exit 1
       - name: OWASP ZAP baseline scan
         continue-on-error: true
-        run: docker run --network host -v "$PWD/qa-results/security:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:4173 -I -J zap.json
+        run: |
+          mkdir -p qa-results/security/zap-output
+          sudo chown 1000:1000 qa-results/security/zap-output
+          docker run --network host -v "$PWD/qa-results/security/zap-output:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:4173 -I -J zap.json
       - name: Normalize scanner outputs
         if: always()
         run: python qa/security/collect_findings.py
