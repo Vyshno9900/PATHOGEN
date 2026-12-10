@@ -1,11 +1,12 @@
+import os
 import pytest
 from selenium.webdriver.common.by import By
 
-BASE_URL = "http://127.0.0.1:5173"
+BASE_URL = os.getenv("QA_WEB_URL", "http://127.0.0.1:5173")
 
 
 @pytest.mark.parametrize("label,heading", [
-    ("Overview", "Analysis overview"),
+    ("Overview", "Analysis workspace"),
     ("New analysis", "Analyze a sequence"),
     ("Analysis history", "Analysis history"),
     ("References", "Reference library"),
