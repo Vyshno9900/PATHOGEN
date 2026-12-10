@@ -162,7 +162,8 @@ jobs:
         run: mkdir -p qa-results/security
       - name: Semgrep source scan
         continue-on-error: true
-        run: "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan --config auto --json --output qa-results/security/semgrep.json .
+        run: |
+          "$RUNNER_TEMP/semgrep-venv/bin/semgrep" scan --config auto --json --output qa-results/security/semgrep.json .
       - name: Bandit Python security scan
         continue-on-error: true
         run: bandit -r qa python_backend -f json -o qa-results/security/bandit.json --exit-zero
