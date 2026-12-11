@@ -16,7 +16,11 @@ _lock = asyncio.Lock()
 
 
 async def fetch_marker(client, provider, setting, accession, fmt):
-    base = os.getenv(setting, "").strip().rstrip("/")
+    default_urls = {
+        "ENA_RECORD_URL": "https://www.ebi.ac.uk/ena/browser/api/embl",
+        "DDBJ_RECORD_URL": "https://getentry.ddbj.nig.ac.jp/getentry/na",
+    }
+    base = (os.getenv(setting, "").strip() or default_urls.get(setting, "")).rstrip("/")
     if not base.startswith("https://"):
         raise ValueError("Archive connection missing")
     url = f"{base}/{accession}"
@@ -69,7 +73,7 @@ async def reference_catalog(query: str = "Bacillus subtilis", page: int = 1, mod
         if any(char in query for char in '"[]'):
             raise HTTPException(422, "Enter an organism name without quotes or field tags.")
         term = f'"{query}"[Organism]'
-    base = os.getenv("NCBI_CATALOG_URL", "").rstrip("/")
+    base = (os.getenv("NCBI_CATALOG_URL", "").strip() or "https://eutils.ncbi.nlm.nih.gov/entrez/eutils").rstrip("/")
     if not base.startswith("https://"):
         raise HTTPException(503, "Archive catalog connection is not configured.")
     size = 20

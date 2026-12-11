@@ -39,7 +39,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` starts the web app and Python FastAPI service together. Open http://localhost:5173/. Eligible query sequences go to NCBI through the Python service. Supabase credentials are optional for this lookup. The web-only production bundle requires a deployed Python service or reverse proxy at /v1/workflows/.
+`npm run dev` starts the web app and Python FastAPI service together. If the Pathogen API is already running on port 8000, the launcher reuses it instead of trying to start a second copy. Open http://localhost:5173/. Eligible query sequences go to NCBI through the Python service. Supabase credentials are optional for this lookup. The web-only production bundle requires a deployed Python service or reverse proxy at /v1/workflows/.
 
 ## Start the mobile app
 
@@ -49,7 +49,7 @@ Requirements: Node.js 24, Android Studio/SDK, and a real device or emulator for 
 npm run mobile
 ```
 
-`npm run mobile` starts Expo and the Python FastAPI service together. For Android emulator development, set the Python API URL to `http://10.0.2.2:8000`. A physical phone needs the computer's reachable LAN address and matching CORS configuration.
+`npm run mobile` starts Expo and the Python FastAPI service together, reusing the API if it is already running on port 8000. For Android emulator development, set the Python API URL to `http://10.0.2.2:8000`. A physical phone needs the computer's reachable LAN address and matching CORS configuration.
 
 ## Start the Python workflow API
 

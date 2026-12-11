@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from uuid import uuid4
 from pathlib import Path
@@ -31,7 +32,7 @@ from realtime import (
 IUPAC = frozenset("ACGTRYSWKMBDHVN")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(Path(__file__).with_name(".env"))
-NCBI_BLAST_URL = os.getenv("NCBI_BLAST_URL", "").strip()
+NCBI_BLAST_URL = os.getenv("NCBI_BLAST_URL", "").strip() or "https://blast.ncbi.nlm.nih.gov/Blast.cgi"
 
 def blast_endpoint() -> str:
     if not NCBI_BLAST_URL.startswith("https://"):
@@ -261,7 +262,7 @@ def reference_result(query: str, references: list[Reference], dataset: dict | No
 async def run_microbert(sequence: str, sequence_id: str) -> dict[str, Any]:
     script = MICROBERT_ROOT / "analysis" / "experiment" / "test_sequences.py"
     if not script.is_file() or not MICROBERT_MODEL_DIR.is_dir():
-        return {"status": "unavailable", "reason": "The pinned MicrobeRT source and model bundle are not installed on the Python workflow service."}
+        return {"status": "not_configured", "reason": "The pinned MicrobeRT source and model bundle are not installed on the Python workflow service."}
     if len(sequence) > 1750 or not re.fullmatch(r"[ACGTN]+", sequence):
         return {"status": "unavailable", "reason": "This read-level checkpoint accepts A/C/G/T/N reads up to 1,750 nt; QC and local IUPAC reference comparison still run."}
     with tempfile.TemporaryDirectory(prefix="pathogen-atlas-") as directory:
@@ -269,7 +270,7 @@ async def run_microbert(sequence: str, sequence_id: str) -> dict[str, Any]:
         input_path, output_path = folder / "read.fasta", folder / "result.json"
         safe_id = re.sub(r"[^A-Za-z0-9_.-]", "_", sequence_id)[:80] or "read_1"
         input_path.write_text(f">{safe_id}\n{sequence}\n", encoding="ascii")
-        command = [os.getenv("PYTHON_EXECUTABLE", "python"), str(script), "--input-path", str(input_path), "--output-path", str(output_path), "--model-dir", str(MICROBERT_MODEL_DIR), "--batch-size", "1", "--top-k", "5", "--threshold", "0.2"]
+        command = [os.getenv("PYTHON_EXECUTABLE") or sys.executable, str(script), "--input-path", str(input_path), "--output-path", str(output_path), "--model-dir", str(MICROBERT_MODEL_DIR), "--batch-size", "1", "--top-k", "5", "--threshold", "0.2"]
         if os.getenv("MICROBERT_USE_GPU", "0") == "1":
             command.append("--use-gpu")
         env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
@@ -277,6 +278,8 @@ async def run_microbert(sequence: str, sequence_id: str) -> dict[str, Any]:
             process = await asyncio.to_thread(subprocess.run, command, cwd=str(MICROBERT_ROOT), env=env, capture_output=True, text=True, timeout=MICROBERT_TIMEOUT_SECONDS, check=False)
         except subprocess.TimeoutExpired:
             return {"status": "unavailable", "reason": "Local inference exceeded its five-minute resource limit."}
+        except OSError:
+            return {"status": "unavailable", "reason": "The model runtime could not start."}
         if process.returncode or not output_path.is_file():
             return {"status": "unavailable", "reason": "MicrobeRT inference failed: " + (process.stderr or process.stdout or "No output")[-1000:]}
         try:
@@ -328,7 +331,8 @@ async def ncbi_search(body: OnlineSearch):
     match = re.search(r"^\s*RID = ([A-Za-z0-9-]+)\s*$", response.text, re.MULTILINE)
     if not match:
         raise HTTPException(502, "NCBI returned no search identifier.")
-    return {"rid": match[1], "database": "core_nt"}
+    return {"rid": match[1], "database": "NCBI core_nt", "stage": "queued",
+            "logic": "NCBI blastn compares local nucleotide alignments against the public core_nt collection."}
 
 
 @app.get("/v1/workflows/ncbi-search/{rid}")
@@ -342,21 +346,28 @@ async def ncbi_result(rid: str):
             })
             response.raise_for_status()
         if "Status=WAITING" in response.text:
-            return {"pending": True}
+            return {"pending": True, "stage": "searching",
+                    "summary": "NCBI is comparing the sequence against its nucleotide collection."}
         report = response.json()["BlastOutput2"][0]["report"]
         search = report["results"]["search"]
         hits = search["hits"]
         if not hits:
-            return {"summary": "No matching record in NCBI core_nt."}
+            return {"summary": "No matching record in NCBI core_nt.", "stage": "complete",
+                    "database": "NCBI core_nt", "logic": "The search completed without reportable BLAST hits."}
         best = hits[0]["hsps"][0]
         names = set()
         for hit in hits:
             if hit["hsps"][0]["bit_score"] == best["bit_score"]:
                 names.update(d.get("sciname") for d in hit["description"] if d.get("sciname"))
         if len(names) != 1:
-            return {"summary": "Inconclusive: the top records do not resolve a single organism."}
+            return {"summary": "Inconclusive: the top scoring records name multiple organisms.",
+                    "stage": "complete", "database": "NCBI core_nt",
+                    "logic": "Tied top bit scores resolve to multiple organism names, so no single organism is reported.",
+                    "tiedOrganisms": sorted(names)}
         organism = names.pop()
         return {"summary": f"Closest reported match: {organism}", "organism": organism,
+                "stage": "complete", "database": "NCBI core_nt",
+                "logic": "Reported the single organism among top bit-score hits. Identity, query coverage, and E-value describe alignment strength, not pathogen status.",
                 "accession": hits[0]["description"][0]["accession"],
                 "identity": round(100 * best["identity"] / best["align_len"], 1),
                 "coverage": round(100 * (abs(best["query_to"] - best["query_from"]) + 1) / search["query_len"], 1),

@@ -18,7 +18,7 @@ export async function runPythonAnalysis(workflowUrl, accessToken, records, refer
   return payload.results;
 }
 
-export async function lookupOrganism(baseUrl, sequence) {
+export async function lookupOrganism(baseUrl, sequence, onProgress = () => {}) {
   const endpoint = (baseUrl || '').replace(/\/$/, '') + '/v1/workflows/ncbi-search';
   try {
     const response = await fetch(endpoint, {
@@ -29,13 +29,18 @@ export async function lookupOrganism(baseUrl, sequence) {
     const job = await response.json();
     if (job.summary) return job;
     if (!job.rid) throw new Error();
+    onProgress({ summary: 'NCBI BLAST accepted the sequence. Waiting for the search to finish…', stage: 'queued', database: job.database });
     for (let attempt = 0; attempt < 15; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 60000));
+      await new Promise(resolve => setTimeout(resolve, 10000));
       const status = await fetch(endpoint + '/' + encodeURIComponent(job.rid));
       if (!status.ok) throw new Error();
       const result = await status.json();
+      if (result.pending) {
+        onProgress({ ...result, database: job.database, elapsedSeconds: (attempt + 1) * 10 });
+        continue;
+      }
       if (result.summary) return result;
-      if (!result.pending) throw new Error();
+      throw new Error();
     }
     return { summary: 'NCBI search timed out. Try again later.' };
   } catch {

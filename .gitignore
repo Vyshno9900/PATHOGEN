@@ -18,5 +18,6 @@ __pycache__/
 .pytest_cache/
 venv/
 .venv/
+mobile/android/
 
 data/public/

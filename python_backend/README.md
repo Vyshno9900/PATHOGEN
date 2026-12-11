@@ -16,7 +16,7 @@ For development, `npm run dev` starts the web app and this API; `npm run mobile`
 
 Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in the Python process environment before starting it. The API checks each caller's bearer token against Supabase Auth; it does not accept unauthenticated sequences. Set `VITE_PYTHON_API_URL=http://127.0.0.1:8000` for web. Android Emulator uses `EXPO_PUBLIC_PYTHON_API_URL=http://10.0.2.2:8000`; a physical phone needs the computer's private LAN address. Set `CORS_ORIGINS` to the exact web origins you use. Keep the service on localhost/private trusted networks; do not expose it directly to the public internet.
 
-When the optional model is absent, the service still returns sequence QC and reference matches. Its model status is explicitly `unavailable`. Web/mobile keep local analysis available if no Python URL is configured.
+When the optional model is absent, the service still returns sequence QC and reference matches. Its model status is `not_configured`; web/mobile omit the optional model panel until the model is installed. Web/mobile keep local analysis available if no Python URL is configured.
 
 ## Optional pretrained model
 

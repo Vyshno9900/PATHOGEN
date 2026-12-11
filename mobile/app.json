@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "plugins": ["expo-router", "expo-document-picker"],
     "experiments": { "typedRoutes": false },
-    "android": { "package": "org.pathogenatlas.mobile", "edgeToEdgeEnabled": true, "predictiveBackGestureEnabled": true },
+    "android": { "package": "org.pathogenatlas.mobile", "predictiveBackGestureEnabled": true },
     "ios": { "bundleIdentifier": "org.pathogenatlas.mobile" },
     "extra": { "router": {} }
   }
