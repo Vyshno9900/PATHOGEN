@@ -1,0 +1,31 @@
+name: Android preview release
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "17" }
+      - uses: android-actions/setup-android@v4
+      - run: npm ci --no-audit
+      - working-directory: mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_PYTHON_API_URL: ${{ vars.PYTHON_API_URL }}
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk Pathogen-Atlas-arm64.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify Pathogen-Atlas-arm64.apk
+          gh release create "android-preview-$GITHUB_RUN_NUMBER" Pathogen-Atlas-arm64.apk --target "$GITHUB_SHA" --prerelease --title "Pathogen Atlas Android preview $GITHUB_RUN_NUMBER" --notes "ARM64 Android preview signed with the Expo development key. Online Python workflows require a configured hosted backend."
